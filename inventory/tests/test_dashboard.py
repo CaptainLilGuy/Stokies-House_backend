@@ -21,9 +21,9 @@ class DashboardTests(TestCase):
         t = InventoryTransaction.objects.create(
             item=self.item, household=self.hh, user=self.user,
             change_type=change, quantity_delta=Decimal(delta), unit_price=price)
-        # created_at is auto_now_add, so backdate with update()
+        when = timezone.now() - timedelta(**ago)
         InventoryTransaction.objects.filter(pk=t.pk).update(
-            created_at=timezone.now() - timedelta(**ago))
+            created_at=when, purchased_on=timezone.localtime(when).date())
 
     def get(self):
         res = self.client.get('/api/dashboard/')
@@ -77,3 +77,13 @@ class DashboardTests(TestCase):
         res = c.get('/api/dashboard/')
         self.assertFalse(res.data['has_household'])
         self.assertEqual(res.data['price_changes'], [])
+
+    def test_late_scanned_old_receipt_does_not_override_last_price(self):
+        self.tx('purchased', '1', price=Decimal(30000), days=1)
+        InventoryTransaction.objects.create(
+            item=self.item, household=self.hh, user=self.user,
+            change_type='purchased', quantity_delta=Decimal('1'),
+            unit_price=Decimal(20000),
+            purchased_on=timezone.localdate() - timedelta(days=60))  # created_at = now
+        res = self.client.get('/api/inventory/items/')
+        self.assertEqual(Decimal(res.data[0]['last_unit_price']), Decimal('30000.00'))

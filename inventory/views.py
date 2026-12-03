@@ -20,6 +20,7 @@ from .parser import parse_receipt_pages
 import json, pathlib
 from django.conf import settings
 from rest_framework.pagination import LimitOffsetPagination
+from django.shortcuts import get_object_or_404
 
 MAX_RECEIPT_PAGES = 6
 
@@ -40,7 +41,7 @@ def parse_price(raw):
 def with_last_price(queryset):
     latest = (InventoryTransaction.objects
               .filter(item=OuterRef('pk'), unit_price__isnull=False)
-              .order_by('-created_at')
+              .order_by('-purchased_on', '-created_at', '-id')
               .values('unit_price')[:1])
     return queryset.annotate(last_unit_price=Subquery(latest)).prefetch_related('tags')
 
@@ -341,3 +342,46 @@ class ParseReceiptView(APIView):
             'page_count': len(raw_texts),
             'meta': meta,
         }, status=status.HTTP_200_OK)
+
+
+class AdjustItemQuantityView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    REASONS = {
+        'adjusted': InventoryTransaction.ChangeType.ADJUSTED,
+        'consumed': InventoryTransaction.ChangeType.CONSUMED,
+        'wasted':   InventoryTransaction.ChangeType.WASTED,
+    }
+
+    def post(self, request, pk):
+        household = get_user_household(request.user)
+        try:
+            new_qty = Decimal(str(request.data.get('new_quantity')))
+        except InvalidOperation:
+            raise ValidationError({'new_quantity': 'Masukkan angka yang valid.'})
+        if new_qty < 0:
+            raise ValidationError({'new_quantity': 'Tidak boleh negatif.'})
+
+        reason = request.data.get('reason', 'adjusted')
+        if reason not in self.REASONS:
+            raise ValidationError({'reason': 'Alasan tidak valid.'})
+
+        with transaction.atomic():
+            item = get_object_or_404(
+                Item.objects.select_for_update(), pk=pk, household=household)
+            delta = new_qty - item.quantity
+            if delta == 0:
+                raise ValidationError({'new_quantity': 'Jumlah tidak berubah.'})
+            # a reduction can't be logged as stock-in, and vice versa
+            if delta > 0 and reason != 'adjusted':
+                raise ValidationError({'reason': 'Penambahan hanya bisa sebagai koreksi.'})
+
+            InventoryTransaction.objects.create(
+                item=item, household=household, user=request.user,
+                change_type=self.REASONS[reason], quantity_delta=delta,
+                source=InventoryTransaction.Source.MANUAL,
+                note=request.data.get('note', '')[:255])
+            Item.objects.filter(pk=item.pk).update(quantity=F('quantity') + delta)
+            item.refresh_from_db(fields=['quantity'])
+
+        return Response({'id': item.id, 'quantity': item.quantity, 'delta': delta})

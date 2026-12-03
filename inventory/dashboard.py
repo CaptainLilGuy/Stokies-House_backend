@@ -46,22 +46,21 @@ def month_starts(now):
 
 def price_changes(household, now):
     rows = (InventoryTransaction.objects
-            .filter(household=household, change_type__in=STOCK_IN,
-                    unit_price__isnull=False)
-            .order_by('item_id', '-created_at')
-            .values('item_id', 'item__name', 'item__unit', 'unit_price', 'created_at'))
+        .filter(household=household, change_type__in=STOCK_IN, unit_price__isnull=False)
+        .order_by('item_id', '-purchased_on', '-created_at', '-id')
+        .values('item_id', 'item__name', 'item__unit', 'unit_price', 'purchased_on'))
 
     by_item = defaultdict(list)
     for r in rows:
         by_item[r['item_id']].append(r)
 
-    cutoff = now - timedelta(days=PRICE_RECENT_DAYS)
+    cutoff = timezone.localdate(now) - timedelta(days=PRICE_RECENT_DAYS)
     out = []
     for item_id, txns in by_item.items():
         if len(txns) < 2:
             continue                                   # need a baseline to compare with
         latest, history = txns[0], txns[1:1 + PRICE_BASELINE_N]
-        if latest['created_at'] < cutoff:
+        if latest['purchased_on'] < cutoff:
             continue                                   # stale: not news anymore
         baseline = sum(h['unit_price'] for h in history) / len(history)
         if baseline <= 0:
@@ -74,7 +73,7 @@ def price_changes(household, now):
             'name': latest['item__name'],
             'unit': latest['item__unit'],
             'last_price': float(latest['unit_price']),
-            'last_date': timezone.localtime(latest['created_at']).date().isoformat(),
+            'last_date':  latest['purchased_on'].isoformat(),
             'baseline_price': float(round(baseline, 2)),
             'baseline_count': len(history),
             'change_pct': round(float(pct), 1),
@@ -151,14 +150,19 @@ def stock_ledger(household):
     rows = (InventoryTransaction.objects.filter(household=household)
             .order_by('item_id', 'created_at', 'id')
             .values_list('item_id', 'change_type', 'quantity_delta',
-                         'unit_price', 'created_at'))
-    for item_id, ctype, delta, price, at in rows:
+                         'unit_price', 'created_at', 'purchased_on', 'id'))
+    best = {}
+
+    for item_id, ctype, delta, price, at, pdate, tid in rows:
         balance[item_id] += delta
         last_at[item_id] = at
         if ctype in STOCK_IN:
             ref[item_id] = balance[item_id]
             if price is not None:
-                last_price[item_id] = price
+                key = (pdate, at, tid)
+                if item_id not in best or key > best[item_id]:
+                    best[item_id] = key
+                    last_price[item_id] = price
     return ref, last_at, last_price
 
 

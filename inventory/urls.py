@@ -1,5 +1,6 @@
 from django.urls import path
-from .views import CategoryListCreateView, CategoryDetailView, TagListCreateView, TagDetailView, ItemListCreateView, ItemDetailView, InventoryTransactionListCreateView, ProcessAutoDecrementsView, ParseReceiptView, TransactionHistoryView
+from .price_tracking import (ReceiptCommitView, ReceiptListView, ReceiptDetailView, ItemPriceHistoryView)
+from .views import CategoryListCreateView, CategoryDetailView, TagListCreateView, TagDetailView, ItemListCreateView, ItemDetailView, InventoryTransactionListCreateView, ProcessAutoDecrementsView, ParseReceiptView, TransactionHistoryView, AdjustItemQuantityView
 
 urlpatterns = [
     path('categories/', CategoryListCreateView.as_view()),
@@ -12,4 +13,9 @@ urlpatterns = [
     path('process-auto-decrements/', ProcessAutoDecrementsView.as_view()),
     path('ocr-parse/', ParseReceiptView.as_view()),
     path('transactions/history/', TransactionHistoryView.as_view()),
+    path('receipts/', ReceiptListView.as_view()),
+    path('receipts/commit/', ReceiptCommitView.as_view()),
+    path('receipts/<int:pk>/', ReceiptDetailView.as_view()),
+    path('items/<int:pk>/price-history/', ItemPriceHistoryView.as_view()),
+    path('items/<int:pk>/adjust/', AdjustItemQuantityView.as_view()),
 ]

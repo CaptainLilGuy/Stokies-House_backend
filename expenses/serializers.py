@@ -1,20 +1,20 @@
 from rest_framework import serializers
 from .models import Expense
 
+
 class ExpenseSerializer(serializers.ModelSerializer):
     logged_by_username = serializers.CharField(source='logged_by.username', read_only=True)
     item_name = serializers.CharField(source='item.name', read_only=True, default=None)
-    category_name = serializers.CharField(source='category.name', read_only=True, default=None)
+    receipt_store = serializers.CharField(source='receipt.store_name', read_only=True, default=None)
 
     class Meta:
         model = Expense
         fields = [
             'id', 'household', 'logged_by', 'logged_by_username',
-            'item', 'item_name', 'category', 'category_name',
+            'item', 'item_name', 'receipt', 'receipt_store',
             'description', 'amount', 'date', 'source', 'created_at'
         ]
-        read_only_fields = ['household', 'logged_by', 'created_at']
+        read_only_fields = ['household', 'logged_by', 'receipt', 'created_at']
         extra_kwargs = {
             'item': {'required': False, 'allow_null': True},
-            'category': {'required': False, 'allow_null': True},
         }
