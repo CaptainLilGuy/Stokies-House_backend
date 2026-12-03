@@ -10,7 +10,6 @@ class RegisterView(generics.CreateAPIView):
     permission_classes = [permissions.AllowAny]
 
     def create(self, request, *args, **kwargs):
-        print("Incoming data:", request.data)
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
             print("Validation error = ", serializer.errors)
