@@ -38,7 +38,7 @@ class DeviceTokenView(APIView):
         if not token:
             return Response({'token': 'This field is required.'}, status=400)
         platform = request.data.get('platform', DeviceToken.Platform.ANDROID)
-        if platform not in DeviceToken.Platform.ANDROID:
+        if platform not in DeviceToken.Platform.values:
             platform = DeviceToken.Platform.ANDROID
         # Upsert by token: if another user was last on this phone, the token moves to the current user
         DeviceToken.objects.update_or_create(
