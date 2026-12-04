@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Expense
-
+from households.models import Household
 
 class ExpenseSerializer(serializers.ModelSerializer):
     logged_by_username = serializers.CharField(source='logged_by.username', read_only=True)
@@ -18,3 +18,12 @@ class ExpenseSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'item': {'required': False, 'allow_null': True},
         }
+
+    def validate_item(self, item):
+        if item is None:
+            return item
+        household = Household.objects.filter(
+            members=self.context['request'].user).first()
+        if household is None or item.household_id != household.id:
+            raise serializers.ValidationError('Barang tidak ditemukan di rumah tanggamu.')
+        return item

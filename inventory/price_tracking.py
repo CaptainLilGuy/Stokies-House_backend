@@ -26,6 +26,10 @@ def receipt_fingerprint(data):
     raw = f"{data['purchased_on']}|{data.get('total')}|{lines}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
+def expense_description(store_name):
+    store = (store_name or '').strip()
+    return f'Belanja {store}' if store else 'Belanja (struk)'
+
 
 class ReceiptCommitView(APIView):
     """POST /api/inventory/receipts/commit/ — save a reviewed receipt atomically."""
@@ -89,7 +93,7 @@ class ReceiptCommitView(APIView):
             if data['create_expense'] and data.get('total') is not None:
                 expense = Expense.objects.create(
                     household=household, logged_by=request.user, receipt=receipt,
-                    description=f"Belanja {receipt.store_name}".strip() or 'Belanja (struk)',
+                    description=expense_description(receipt.store_name),
                     amount=data['total'], date=data['purchased_on'],
                     source=Expense.Source.OCR)
                 expense_id = expense.id
@@ -137,7 +141,7 @@ class ReceiptDetailView(generics.RetrieveUpdateDestroyAPIView):
             if new_date:
                 receipt.purchased_on = new_date
             if 'store_name' in data:
-                receipt.store_name = data['store_name'].strip()
+                changes['description'] = expense_description(receipt.store_name)
             if 'total' in data:
                 if data['total'] is None and has_expense:
                     raise ValidationError(

@@ -19,6 +19,8 @@ from households.models import Household
 from .models import InventoryTransaction, Item
 from households.models import Household, HouseholdMember
 
+from django.db.models import OuterRef, Q, Subquery
+
 
 CT = InventoryTransaction.ChangeType
 STOCK_IN = [CT.PURCHASED, CT.RESTOCKED]
@@ -88,9 +90,12 @@ def waste_summary(household, now):
     # Value each waste event at the latest priced purchase/restock made AT OR BEFORE it
     price_at = Subquery(
         InventoryTransaction.objects
-        .filter(item=OuterRef('item'), change_type__in=STOCK_IN,
-                unit_price__isnull=False, created_at__lte=OuterRef('created_at'))
-        .order_by('-created_at')
+        .filter(item=OuterRef('item'), change_type__in=STOCK_IN, unit_price__isnull=False)
+        .filter(
+            Q(purchased_on__lt=OuterRef('purchased_on')) |
+            Q(purchased_on=OuterRef('purchased_on'), created_at__lte=OuterRef('created_at'))
+        )
+        .order_by('-purchased_on', '-created_at', '-id')
         .values('unit_price')[:1]
     )
     rows = (InventoryTransaction.objects
