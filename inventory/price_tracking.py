@@ -141,7 +141,7 @@ class ReceiptDetailView(generics.RetrieveUpdateDestroyAPIView):
             if new_date:
                 receipt.purchased_on = new_date
             if 'store_name' in data:
-                changes['description'] = expense_description(receipt.store_name)
+                receipt.store_name = data['store_name']
             if 'total' in data:
                 if data['total'] is None and has_expense:
                     raise ValidationError(
@@ -187,7 +187,7 @@ class ReceiptDetailView(generics.RetrieveUpdateDestroyAPIView):
             if 'total' in data and receipt.total is not None:
                 changes['amount'] = receipt.total
             if 'store_name' in data:
-                changes['description'] = f'Belanja {receipt.store_name}'.strip()
+                changes['description'] = expense_description(receipt.store_name)
             if changes:
                 Expense.objects.filter(receipt=receipt).update(**changes)
 

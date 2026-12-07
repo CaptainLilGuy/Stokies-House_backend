@@ -41,6 +41,7 @@ class ReceiptEditDeleteTests(TestCase):
             'purchased_on': new_day, 'total': 9000, 'store_name': 'Alfamart'}, format='json')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(InventoryTransaction.objects.get().purchased_on.isoformat(), new_day)
+        self.assertEqual(Receipt.objects.get().store_name, 'Alfamart')
         e = Expense.objects.get()
         self.assertEqual((e.date.isoformat(), e.amount, e.description),
                          (new_day, Decimal('9000.00'), 'Belanja Alfamart'))
